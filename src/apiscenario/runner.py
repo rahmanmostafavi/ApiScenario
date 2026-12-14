@@ -25,6 +25,7 @@ def _request_with_retry(
             response = client.request(method, url, **kwargs)
             if response.status_code not in statuses or attempt == attempts - 1:
                 return response
+            response.close()
         except httpx.TransportError:
             if attempt == attempts - 1:
                 raise
