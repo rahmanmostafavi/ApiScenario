@@ -1,6 +1,6 @@
 import pytest
 
-from apis_cenario.scenario import ScenarioError, validate_scenario
+from apiscenario.scenario import ScenarioError, validate_scenario
 
 
 def valid_scenario():
