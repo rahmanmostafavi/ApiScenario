@@ -31,9 +31,7 @@ def validate(scenario_file: Path) -> None:
     except ScenarioError as exc:
         console.print(f"[red]Invalid scenario:[/red] {exc}")
         raise typer.Exit(2) from exc
-    console.print(
-        f"[green]Valid:[/green] {scenario['name']} ({len(scenario['steps'])} steps)"
-    )
+    console.print(f"[green]Valid:[/green] {scenario['name']} ({len(scenario['steps'])} steps)")
 
 
 @app.command()
