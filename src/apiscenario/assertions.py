@@ -61,7 +61,7 @@ def _evaluate_json_rules(
             )
         elif isinstance(rule, dict) and set(rule) == {"contains"}:
             expected = rule["contains"]
-            passed = exists and expected in actual if isinstance(actual, (str, list, dict)) else False
+            passed = (\n                exists and expected in actual\n                if isinstance(actual, (str, list, dict))\n                else False\n            )
             results.append(
                 AssertionResult(f"JSON {current_path} contains", passed, expected, actual)
             )
@@ -80,5 +80,5 @@ def _evaluate_json_rules(
                 _evaluate_json_rules(actual, rule, current_path, results)
         else:
             results.append(
-                AssertionResult(f"JSON {current_path} equals", exists and actual == rule, rule, actual)
+                AssertionResult(\n                    f"JSON {current_path} equals", exists and actual == rule, rule, actual\n                )
             )
