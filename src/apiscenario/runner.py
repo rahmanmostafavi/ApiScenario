@@ -1,5 +1,7 @@
 """Sequential HTTP scenario runner."""
 
+import os
+import re
 import time
 from datetime import UTC, datetime
 from typing import Any
@@ -12,6 +14,7 @@ from .models import AssertionResult, ScenarioResult, StepResult
 from .variables import VariableError, extract_json_path, resolve_value
 
 _DEFAULT_RETRY_STATUSES = {429, 500, 502, 503, 504}
+_ENV_TOKEN = re.compile(r"{{\\s*env:([A-Za-z_][A-Za-z0-9_]*)\\s*}}")
 
 
 def _redact(value: Any, secrets: list[str]) -> Any:
@@ -47,6 +50,22 @@ def _request_with_retry(
     raise RuntimeError("Retry loop ended without a response.")
 
 
+def _environment_secrets(value: Any) -> list[str]:
+    found: set[str] = set()
+    if isinstance(value, str):
+        for match in _ENV_TOKEN.finditer(value):
+            secret = os.environ.get(match.group(1))
+            if secret:
+                found.add(secret)
+    elif isinstance(value, list):
+        for item in value:
+            found.update(_environment_secrets(item))
+    elif isinstance(value, dict):
+        for item in value.values():
+            found.update(_environment_secrets(item))
+    return list(found)
+
+
 def run_scenario(
     scenario: dict[str, Any],
     *,
@@ -57,6 +76,7 @@ def run_scenario(
     result = ScenarioResult(scenario["name"], started, started)
     variables = dict(scenario.get("variables", {}))
     secrets = [value for value in (secret_values or []) if value]
+    secrets.extend(value for value in _environment_secrets(scenario) if value not in secrets)
     owns_client = client is None
     http = client or httpx.Client(
         timeout=float(scenario.get("timeout", 15)),
