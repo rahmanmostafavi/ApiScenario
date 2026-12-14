@@ -1,6 +1,7 @@
 """Scenario file loading and structural validation."""
 
 import json
+import math
 import re
 from pathlib import Path
 from typing import Any
@@ -8,7 +9,9 @@ from typing import Any
 import yaml
 
 _ALLOWED_METHODS = {"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"}
+_ALLOWED_BODY_TYPES = {"json", "content"}
 _ID_PATTERN = re.compile(r"^[A-Za-z0-9_.-]+$")
+_DEFAULT_RETRY_STATUSES = {429, 500, 502, 503, 504}
 
 
 class ScenarioError(ValueError):
@@ -33,18 +36,56 @@ def load_scenario(path: str | Path) -> dict[str, Any]:
     return data
 
 
+def _positive_number(value: Any, label: str) -> None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ScenarioError(f"{label} must be a positive number.")
+    if not math.isfinite(value) or value <= 0:
+        raise ScenarioError(f"{label} must be a positive finite number.")
+
+
+def _validate_retry(retry: Any, prefix: str) -> None:
+    if not isinstance(retry, dict):
+        raise ScenarioError(f"{prefix} 'retry' must be an object.")
+    unknown = set(retry) - {"attempts", "delay_seconds", "statuses"}
+    if unknown:
+        raise ScenarioError(f"{prefix} 'retry' has unknown options: {', '.join(sorted(unknown))}.")
+    attempts = retry.get("attempts", 1)
+    if isinstance(attempts, bool) or not isinstance(attempts, int) or not 1 <= attempts <= 10:
+        raise ScenarioError(f"{prefix} retry attempts must be an integer from 1 to 10.")
+    delay = retry.get("delay_seconds", 0)
+    if isinstance(delay, bool) or not isinstance(delay, (int, float)):
+        raise ScenarioError(f"{prefix} retry delay_seconds must be a non-negative number.")
+    if not math.isfinite(delay) or not 0 <= delay <= 60:
+        raise ScenarioError(f"{prefix} retry delay_seconds must be between 0 and 60.")
+    statuses = retry.get("statuses", sorted(_DEFAULT_RETRY_STATUSES))
+    if not isinstance(statuses, list) or not statuses:
+        raise ScenarioError(f"{prefix} retry statuses must be a non-empty list.")
+    if any(
+        isinstance(status, bool) or not isinstance(status, int) or not 100 <= status <= 599
+        for status in statuses
+    ):
+        raise ScenarioError(f"{prefix} retry statuses must contain HTTP status codes.")
+    if len(statuses) != len(set(statuses)):
+        raise ScenarioError(f"{prefix} retry statuses must not contain duplicates.")
+
+
 def validate_scenario(data: Any) -> None:
     if not isinstance(data, dict):
         raise ScenarioError("Scenario root must be an object.")
     if not isinstance(data.get("name"), str) or not data["name"].strip():
         raise ScenarioError("Scenario requires a non-empty 'name'.")
-    if not isinstance(data.get("base_url"), str) or not data["base_url"].startswith(
-        ("http://", "https://")
-    ):
+    base_url = data.get("base_url")
+    if not isinstance(base_url, str) or not base_url.startswith(("http://", "https://")):
         raise ScenarioError("'base_url' must be an absolute HTTP or HTTPS URL.")
     steps = data.get("steps")
     if not isinstance(steps, list) or not steps:
         raise ScenarioError("Scenario requires a non-empty 'steps' list.")
+    if "timeout" in data:
+        _positive_number(data["timeout"], "Scenario timeout")
+    if "follow_redirects" in data and not isinstance(data["follow_redirects"], bool):
+        raise ScenarioError("'follow_redirects' must be a boolean.")
+    if "variables" in data and not isinstance(data["variables"], dict):
+        raise ScenarioError("'variables' must be an object.")
 
     seen_ids: set[str] = set()
     for index, step in enumerate(steps, start=1):
@@ -62,7 +103,14 @@ def validate_scenario(data: Any) -> None:
             raise ScenarioError(f"{prefix} has an unsupported HTTP method.")
         if not isinstance(step.get("url"), str) or not step["url"].strip():
             raise ScenarioError(f"{prefix} requires a non-empty 'url'.")
-        if "expect" in step and not isinstance(step["expect"], dict):
-            raise ScenarioError(f"{prefix} 'expect' must be an object.")
-        if "extract" in step and not isinstance(step["extract"], dict):
-            raise ScenarioError(f"{prefix} 'extract' must be an object.")
+        if "name" in step and (not isinstance(step["name"], str) or not step["name"].strip()):
+            raise ScenarioError(f"{prefix} 'name' must be a non-empty string.")
+        for field in ("headers", "query", "expect", "extract"):
+            if field in step and not isinstance(step[field], dict):
+                raise ScenarioError(f"{prefix} '{field}' must be an object.")
+        if "timeout" in step:
+            _positive_number(step["timeout"], f"{prefix} timeout")
+        if "body_type" in step and step["body_type"] not in _ALLOWED_BODY_TYPES:
+            raise ScenarioError(f"{prefix} 'body_type' must be 'json' or 'content'.")
+        if "retry" in step:
+            _validate_retry(step["retry"], prefix)
