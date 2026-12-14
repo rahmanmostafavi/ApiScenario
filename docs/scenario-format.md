@@ -23,6 +23,7 @@ ApiScenario accepts YAML (`.yaml`, `.yml`) and JSON (`.json`) files.
 - `body`: optional JSON value or string.
 - `body_type`: `json` (default) or `content`.
 - `timeout`: optional per-request timeout in seconds.
+- `retry`: optional retry policy for transient HTTP statuses and transport errors.
 - `expect`: response assertions.
 - `extract`: mapping of variable names to simple JSON paths.
 
@@ -38,6 +39,23 @@ extract:
 ```
 
 JSON paths currently support object properties and numeric array indexes, such as `$.items.0.id`.
+
+## Retry policy
+
+Retry is disabled by default (one attempt). Configure it per step:
+
+```yaml
+retry:
+  attempts: 3
+  delay_seconds: 0.5
+  statuses: [429, 500, 502, 503, 504]
+```
+
+- `attempts`: total request attempts, from 1 to 10.
+- `delay_seconds`: initial delay between attempts, from 0 to 60 seconds. The delay doubles after each retry and is capped at 30 seconds.
+- `statuses`: HTTP response codes that should be retried. Defaults to 429, 500, 502, 503, and 504.
+- Transport errors (including timeouts) are retried as well.
+- Only the final response is evaluated and included in the report. Retry is opt-in; consider whether repeating a non-idempotent request such as POST is safe for the target API.
 
 ## Assertions
 
