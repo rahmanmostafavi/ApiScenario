@@ -171,26 +171,41 @@ def test_setup_extracts_values_for_test_steps_and_teardown_runs_last():
     scenario = {
         "name": "lifecycle",
         "base_url": "https://api.example.test",
-        "setup": [{
-            "id": "create-resource", "method": "POST", "url": "/resources",
-            "body": {"name": "temporary"}, "expect": {"status": 201},
-            "extract": {"resource_id": "$.id"},
-        }],
-        "steps": [{
-            "id": "read-resource", "method": "GET",
-            "url": "/resources/{{resource_id}}", "expect": {"status": 200},
-        }],
-        "teardown": [{
-            "id": "delete-resource", "method": "DELETE",
-            "url": "/resources/{{resource_id}}", "expect": {"status": 204},
-        }],
+        "setup": [
+            {
+                "id": "create-resource",
+                "method": "POST",
+                "url": "/resources",
+                "body": {"name": "temporary"},
+                "expect": {"status": 201},
+                "extract": {"resource_id": "$.id"},
+            }
+        ],
+        "steps": [
+            {
+                "id": "read-resource",
+                "method": "GET",
+                "url": "/resources/{{resource_id}}",
+                "expect": {"status": 200},
+            }
+        ],
+        "teardown": [
+            {
+                "id": "delete-resource",
+                "method": "DELETE",
+                "url": "/resources/{{resource_id}}",
+                "expect": {"status": 204},
+            }
+        ],
     }
     result = run_scenario(scenario, client=client)
     client.close()
 
     assert result.passed
     assert [step.step_id for step in result.steps] == [
-        "setup.create-resource", "test.read-resource", "teardown.delete-resource"
+        "setup.create-resource",
+        "test.read-resource",
+        "teardown.delete-resource",
     ]
     assert calls == [
         ("POST", "/resources"),
@@ -212,14 +227,22 @@ def test_teardown_runs_even_when_a_test_step_fails():
     scenario = {
         "name": "cleanup after failure",
         "base_url": "https://api.example.test",
-        "steps": [{
-            "id": "broken", "method": "GET", "url": "/broken",
-            "expect": {"status": 200},
-        }],
-        "teardown": [{
-            "id": "cleanup", "method": "DELETE", "url": "/temporary",
-            "expect": {"status": 204},
-        }],
+        "steps": [
+            {
+                "id": "broken",
+                "method": "GET",
+                "url": "/broken",
+                "expect": {"status": 200},
+            }
+        ],
+        "teardown": [
+            {
+                "id": "cleanup",
+                "method": "DELETE",
+                "url": "/temporary",
+                "expect": {"status": 204},
+            }
+        ],
     }
     result = run_scenario(scenario, client=client)
     client.close()
@@ -242,10 +265,14 @@ def test_setup_failure_skips_tests_but_still_runs_teardown():
     scenario = {
         "name": "failed setup",
         "base_url": "https://api.example.test",
-        "setup": [{
-            "id": "prepare", "method": "POST", "url": "/setup",
-            "expect": {"status": 201},
-        }],
+        "setup": [
+            {
+                "id": "prepare",
+                "method": "POST",
+                "url": "/setup",
+                "expect": {"status": 201},
+            }
+        ],
         "steps": [{"id": "main", "method": "GET", "url": "/must-not-run"}],
         "teardown": [{
             "id": "cleanup", "method": "DELETE", "url": "/cleanup",
@@ -257,6 +284,4 @@ def test_setup_failure_skips_tests_but_still_runs_teardown():
 
     assert not result.passed
     assert calls == ["/setup", "/cleanup"]
-    assert [step.step_id for step in result.steps] == [
-        "setup.prepare", "teardown.cleanup"
-    ]
+    assert [step.step_id for step in result.steps] == ["setup.prepare", "teardown.cleanup"]
