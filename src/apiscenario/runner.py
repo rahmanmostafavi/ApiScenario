@@ -1,6 +1,5 @@
 """Sequential HTTP scenario runner."""
 
-import json
 import time
 from datetime import UTC, datetime
 from typing import Any
@@ -25,7 +24,7 @@ def run_scenario(
         follow_redirects=bool(scenario.get("follow_redirects", True)),
     )
     try:
-        for index, step in enumerate(scenario["steps"], start=1):
+        for step in scenario["steps"]:
             step_id = step["id"]
             method = step["method"].upper()
             name = step.get("name", step_id)
