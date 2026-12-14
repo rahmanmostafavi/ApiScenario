@@ -1,0 +1,21 @@
+# Secret values are never stored in this file.
+# Define the referenced variables in your operating system environment.
+environments:
+  development:
+    base_url: https://dev-api.example.com
+    variables:
+      api_version: v1
+    secrets:
+      api_token: APISCENARIO_DEV_TOKEN
+  staging:
+    base_url: https://staging-api.example.com
+    variables:
+      api_version: v1
+    secrets:
+      api_token: APISCENARIO_STAGING_TOKEN
+  production:
+    base_url: https://api.example.com
+    variables:
+      api_version: v1
+    secrets:
+      api_token: APISCENARIO_PROD_TOKEN
