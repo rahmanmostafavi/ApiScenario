@@ -1,4 +1,4 @@
-"""Sequential HTTP scenario runner."""
+"""Sequential HTTP scenario runner with lifecycle hooks."""
 
 import os
 import re
@@ -66,6 +66,78 @@ def _environment_secrets(value: Any) -> list[str]:
     return list(found)
 
 
+def _failed_extraction(message: str) -> AssertionResult:
+    return AssertionResult("Response extraction", False, "valid extraction", message, message)
+
+
+def _execute_step(
+    client: httpx.Client,
+    scenario: dict[str, Any],
+    step: dict[str, Any],
+    variables: dict[str, Any],
+    secrets: list[str],
+    phase: str,
+) -> StepResult:
+    step_id = step["id"]
+    method = step["method"].upper()
+    name = step.get("name", step_id)
+    started_step = time.perf_counter()
+    try:
+        request_url = resolve_value(step["url"], variables)
+        url = urljoin(scenario["base_url"].rstrip("/") + "/", request_url.lstrip("/"))
+        kwargs = {
+            "headers": resolve_value(step.get("headers", {}), variables),
+            "params": resolve_value(step.get("query", {}), variables),
+            "timeout": float(step.get("timeout", scenario.get("timeout", 15))),
+        }
+        if "body" in step:
+            body = resolve_value(step["body"], variables)
+            if step.get("body_type", "json") == "json":
+                kwargs["json"] = body
+            else:
+                kwargs["content"] = body
+        response = _request_with_retry(client, method, url, kwargs, step.get("retry", {}))
+        duration_ms = (time.perf_counter() - started_step) * 1000
+        assertions = evaluate_assertions(response, step.get("expect", {}), duration_ms)
+        step_passed = all(item.passed for item in assertions)
+        if "extract" in step:
+            try:
+                payload = response.json()
+                for variable_name, json_path in step["extract"].items():
+                    variables[variable_name] = extract_json_path(payload, json_path)
+            except (ValueError, VariableError) as exc:
+                assertions.append(_failed_extraction(str(exc)))
+                step_passed = False
+        excerpt = _redact(response.text[:1000], secrets)
+        for assertion in assertions:
+            assertion.expected = _redact(assertion.expected, secrets)
+            assertion.actual = _redact(assertion.actual, secrets)
+            assertion.error = _redact(assertion.error, secrets)
+        return StepResult(
+            f"{phase}.{step_id}",
+            f"[{phase.upper()}] {name}",
+            method,
+            _redact(str(response.request.url), secrets),
+            response.status_code,
+            duration_ms,
+            step_passed,
+            assertions,
+            excerpt,
+        )
+    except (httpx.HTTPError, VariableError, ValueError, TypeError) as exc:
+        duration_ms = (time.perf_counter() - started_step) * 1000
+        return StepResult(
+            f"{phase}.{step_id}",
+            f"[{phase.upper()}] {name}",
+            method,
+            _redact(str(step.get("url", "")), secrets),
+            None,
+            duration_ms,
+            False,
+            error=_redact(f"{type(exc).__name__}: {exc}", secrets),
+        )
+
+
 def run_scenario(
     scenario: dict[str, Any],
     *,
@@ -83,75 +155,26 @@ def run_scenario(
         follow_redirects=bool(scenario.get("follow_redirects", True)),
     )
     try:
-        for step in scenario["steps"]:
-            step_id = step["id"]
-            method = step["method"].upper()
-            name = step.get("name", step_id)
-            started_step = time.perf_counter()
-            try:
-                request_url = resolve_value(step["url"], variables)
-                url = urljoin(scenario["base_url"].rstrip("/") + "/", request_url.lstrip("/"))
-                kwargs = {
-                    "headers": resolve_value(step.get("headers", {}), variables),
-                    "params": resolve_value(step.get("query", {}), variables),
-                    "timeout": float(step.get("timeout", scenario.get("timeout", 15))),
-                }
-                if "body" in step:
-                    body = resolve_value(step["body"], variables)
-                    if step.get("body_type", "json") == "json":
-                        kwargs["json"] = body
-                    else:
-                        kwargs["content"] = body
-                response = _request_with_retry(http, method, url, kwargs, step.get("retry", {}))
-                duration_ms = (time.perf_counter() - started_step) * 1000
-                assertions = evaluate_assertions(response, step.get("expect", {}), duration_ms)
-                step_passed = all(item.passed for item in assertions)
-                if "extract" in step:
-                    try:
-                        payload = response.json()
-                        for variable_name, json_path in step["extract"].items():
-                            variables[variable_name] = extract_json_path(payload, json_path)
-                    except (ValueError, VariableError) as exc:
-                        assertions.append(_failed_extraction(str(exc)))
-                        step_passed = False
-                excerpt = _redact(response.text[:1000], secrets)
-                for assertion in assertions:
-                    assertion.expected = _redact(assertion.expected, secrets)
-                    assertion.actual = _redact(assertion.actual, secrets)
-                    assertion.error = _redact(assertion.error, secrets)
+        setup_passed = True
+        for step in scenario.get("setup", []):
+            step_result = _execute_step(http, scenario, step, variables, secrets, "setup")
+            result.steps.append(step_result)
+            if not step_result.passed:
+                setup_passed = False
+                break
+
+        if setup_passed:
+            for step in scenario["steps"]:
                 result.steps.append(
-                    StepResult(
-                        step_id,
-                        name,
-                        method,
-                        _redact(str(response.request.url), secrets),
-                        response.status_code,
-                        duration_ms,
-                        step_passed,
-                        assertions,
-                        excerpt,
-                    )
+                    _execute_step(http, scenario, step, variables, secrets, "test")
                 )
-            except (httpx.HTTPError, VariableError, ValueError, TypeError) as exc:
-                duration_ms = (time.perf_counter() - started_step) * 1000
-                result.steps.append(
-                    StepResult(
-                        step_id,
-                        name,
-                        method,
-                        _redact(str(step.get("url", "")), secrets),
-                        None,
-                        duration_ms,
-                        False,
-                        error=_redact(f"{type(exc).__name__}: {exc}", secrets),
-                    )
-                )
+
+        for step in scenario.get("teardown", []):
+            result.steps.append(
+                _execute_step(http, scenario, step, variables, secrets, "teardown")
+            )
     finally:
         if owns_client:
             http.close()
     result.finished_at = datetime.now(UTC).isoformat()
     return result
-
-
-def _failed_extraction(message: str) -> AssertionResult:
-    return AssertionResult("Response extraction", False, "valid extraction", message, message)
