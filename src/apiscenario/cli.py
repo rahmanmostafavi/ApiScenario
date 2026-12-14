@@ -16,6 +16,10 @@ app = typer.Typer(help="Scenario-driven API testing and automation.")
 console = Console()
 JSON_REPORT_OPTION = typer.Option(None, "--json", help="Write a JSON report.")
 HTML_REPORT_OPTION = typer.Option(None, "--html", help="Write an HTML report.")
+ENVIRONMENT_OPTION = typer.Option(None, "--env", help="Environment profile name.")
+ENVIRONMENT_FILE_OPTION = typer.Option(
+    None, "--env-file", help="YAML file containing environment profiles."
+)
 
 
 @app.command()
@@ -40,10 +44,8 @@ def run(
     scenario_file: Path,
     json_report: Path | None = JSON_REPORT_OPTION,
     html_report: Path | None = HTML_REPORT_OPTION,
-    environment: str | None = typer.Option(None, "--env", help="Environment profile name."),
-    environment_file: Path | None = typer.Option(
-        None, "--env-file", help="YAML file containing environment profiles."
-    ),
+    environment: str | None = ENVIRONMENT_OPTION,
+    environment_file: Path | None = ENVIRONMENT_FILE_OPTION,
 ) -> None:
     """Execute a scenario and optionally export reports."""
     try:
