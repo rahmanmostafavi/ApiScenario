@@ -152,3 +152,111 @@ def test_runner_redacts_direct_environment_variable_references(monkeypatch):
     client.close()
     assert secret not in str(result.to_dict())
     assert "[REDACTED]" in result.steps[0].response_excerpt
+
+
+def test_setup_extracts_values_for_test_steps_and_teardown_runs_last():
+    calls = []
+
+    def handler(request):
+        calls.append((request.method, request.url.path))
+        if request.method == "POST" and request.url.path == "/resources":
+            return httpx.Response(201, json={"id": "resource-42"})
+        if request.method == "GET" and request.url.path == "/resources/resource-42":
+            return httpx.Response(200, json={"id": "resource-42"})
+        if request.method == "DELETE" and request.url.path == "/resources/resource-42":
+            return httpx.Response(204)
+        return httpx.Response(404)
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    scenario = {
+        "name": "lifecycle",
+        "base_url": "https://api.example.test",
+        "setup": [{
+            "id": "create-resource", "method": "POST", "url": "/resources",
+            "body": {"name": "temporary"}, "expect": {"status": 201},
+            "extract": {"resource_id": "$.id"},
+        }],
+        "steps": [{
+            "id": "read-resource", "method": "GET",
+            "url": "/resources/{{resource_id}}", "expect": {"status": 200},
+        }],
+        "teardown": [{
+            "id": "delete-resource", "method": "DELETE",
+            "url": "/resources/{{resource_id}}", "expect": {"status": 204},
+        }],
+    }
+    result = run_scenario(scenario, client=client)
+    client.close()
+
+    assert result.passed
+    assert [step.step_id for step in result.steps] == [
+        "setup.create-resource", "test.read-resource", "teardown.delete-resource"
+    ]
+    assert calls == [
+        ("POST", "/resources"),
+        ("GET", "/resources/resource-42"),
+        ("DELETE", "/resources/resource-42"),
+    ]
+
+
+def test_teardown_runs_even_when_a_test_step_fails():
+    calls = []
+
+    def handler(request):
+        calls.append(request.url.path)
+        if request.url.path == "/broken":
+            return httpx.Response(500)
+        return httpx.Response(204)
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    scenario = {
+        "name": "cleanup after failure",
+        "base_url": "https://api.example.test",
+        "steps": [{
+            "id": "broken", "method": "GET", "url": "/broken",
+            "expect": {"status": 200},
+        }],
+        "teardown": [{
+            "id": "cleanup", "method": "DELETE", "url": "/temporary",
+            "expect": {"status": 204},
+        }],
+    }
+    result = run_scenario(scenario, client=client)
+    client.close()
+
+    assert not result.passed
+    assert calls == ["/broken", "/temporary"]
+    assert result.steps[-1].passed
+
+
+def test_setup_failure_skips_tests_but_still_runs_teardown():
+    calls = []
+
+    def handler(request):
+        calls.append(request.url.path)
+        if request.url.path == "/setup":
+            return httpx.Response(500)
+        return httpx.Response(204)
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    scenario = {
+        "name": "failed setup",
+        "base_url": "https://api.example.test",
+        "setup": [{
+            "id": "prepare", "method": "POST", "url": "/setup",
+            "expect": {"status": 201},
+        }],
+        "steps": [{"id": "main", "method": "GET", "url": "/must-not-run"}],
+        "teardown": [{
+            "id": "cleanup", "method": "DELETE", "url": "/cleanup",
+            "expect": {"status": 204},
+        }],
+    }
+    result = run_scenario(scenario, client=client)
+    client.close()
+
+    assert not result.passed
+    assert calls == ["/setup", "/cleanup"]
+    assert [step.step_id for step in result.steps] == [
+        "setup.prepare", "teardown.cleanup"
+    ]
