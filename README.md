@@ -11,12 +11,14 @@ ApiScenario lets you describe multi-step API workflows in YAML or JSON, execute 
 - YAML and JSON scenario files.
 - HTTP methods, URL parameters, headers, query parameters, JSON bodies, and per-step timeouts.
 - Variable interpolation with `{{variable_name}}`.
+- Environment profiles for Development, Test, Staging, and Production configurations.
+- Secret values loaded from operating-system environment variables and redacted from generated reports.
 - Extract values from JSON responses and reuse them in later requests.
 - Assertions for status codes, response headers, JSON values, and response time.
 - Configurable retry policy for transient HTTP statuses and transport errors.
 - Continue-on-failure execution so one run can report multiple failures.
 - JSON and standalone HTML reports.
-- Readable terminal output and non-zero exit code when a scenario fails.
+- Readable terminal output and non-zero exit code when a run fails.
 
 ## Requirements
 
@@ -58,7 +60,27 @@ steps:
       status: 204
 ```
 
-See [docs/scenario-format.md](docs/scenario-format.md) for the complete format and [examples](examples/).
+## Environment profiles
+
+Keep environment-specific values in a separate YAML file. Secret values are referenced by environment-variable name, never stored in the profile:
+
+```yaml
+environments:
+  staging:
+    base_url: https://staging-api.example.com
+    variables:
+      api_version: v1
+    secrets:
+      api_token: APISCENARIO_STAGING_TOKEN
+```
+
+Set `APISCENARIO_STAGING_TOKEN` in the operating system environment, then run:
+
+```bash
+apiscenario run examples/basic.yaml --env staging --env-file examples/environments.yaml
+```
+
+See [docs/scenario-format.md](docs/scenario-format.md) for profile structure, precedence, secret handling, and the complete scenario format.
 
 ## CLI
 
@@ -67,15 +89,17 @@ apiscenario validate path/to/scenario.yaml
 apiscenario run path/to/scenario.yaml
 apiscenario run path/to/scenario.yaml --json result.json
 apiscenario run path/to/scenario.yaml --html result.html
+apiscenario run path/to/scenario.yaml --env staging --env-file environments.yaml
 ```
 
 ## Security
 
 - Do not commit credentials, tokens, private URLs, or production data.
-- Prefer environment variables for secrets. Scenario variables support `{{env:VARIABLE_NAME}}` expansion.
+- Prefer environment profiles and operating-system environment variables for secrets.
+- Secret values configured through a profile are redacted from generated report fields.
 - ApiScenario does not disable TLS certificate verification by default.
 - Requests are sent to the URLs specified by the scenario. Review scenario files before running them.
-- Reports may contain response data and headers. Treat them as potentially sensitive.
+- Reports may contain response data and non-secret headers. Treat them as potentially sensitive.
 
 ## Development
 
@@ -93,7 +117,7 @@ uv run ruff format --check .
 - [x] Variable extraction and interpolation
 - [x] JSON and HTML reports
 - [x] CLI and automated tests
-- [ ] Environment profiles and secret management improvements
+- [x] Environment profiles and secret redaction
 - [x] Configurable per-step retry policies
 - [ ] Setup/teardown hooks
 - [ ] Windows desktop UI
