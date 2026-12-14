@@ -29,6 +29,7 @@ def _result(passed: bool = True) -> ScenarioResult:
         ],
     )
 
+
 @pytest.fixture
 def qapp():
     return QApplication.instance() or QApplication([])
