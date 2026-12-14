@@ -3,7 +3,6 @@
 import html
 import json
 from pathlib import Path
-from typing import Any
 
 from .models import ScenarioResult
 
@@ -37,7 +36,7 @@ def write_html_report(result: ScenarioResult, path: str | Path) -> None:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ApiScenario report</title>
 <style>
-body{{font:15px system-ui,sans-serif;max-width:1000px;margin:2rem auto;padding:0 1rem;color:#20242a}}
+body{{font:15px system-ui,sans-serif;max-width:1000px;margin:2rem auto;\n padding:0 1rem;color:#20242a}}
 section{{border:1px solid #ddd;border-radius:8px;padding:1rem;margin:1rem 0}}
 </style></head><body>
 <h1>{html.escape(result.scenario_name)}</h1>
