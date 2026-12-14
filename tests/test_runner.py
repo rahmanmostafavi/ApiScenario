@@ -289,3 +289,27 @@ def test_setup_failure_skips_tests_but_still_runs_teardown():
     assert not result.passed
     assert calls == ["/setup", "/cleanup"]
     assert [step.step_id for step in result.steps] == ["setup.prepare", "teardown.cleanup"]
+
+
+
+def test_progress_callback_receives_each_completed_step_in_execution_order():
+    client = httpx.Client(
+        transport=httpx.MockTransport(lambda request: httpx.Response(200))
+    )
+    scenario = {
+        "name": "progress",
+        "base_url": "https://api.example.test",
+        "setup": [{"id": "prepare", "method": "POST", "url": "/prepare"}],
+        "steps": [{"id": "main", "method": "GET", "url": "/"}],
+        "teardown": [{"id": "cleanup", "method": "DELETE", "url": "/cleanup"}],
+    }
+    observed = []
+    result = run_scenario(scenario, client=client, progress_callback=observed.append)
+    client.close()
+
+    assert result.passed
+    assert [step.step_id for step in observed] == [
+        "setup.prepare",
+        "test.main",
+        "teardown.cleanup",
+    ]
