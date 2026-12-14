@@ -101,16 +101,28 @@ def run_scenario(
                     assertion.error = _redact(assertion.error, secrets)
                 result.steps.append(
                     StepResult(
-                        step_id, name, method, _redact(str(response.request.url), secrets),
-                        response.status_code, duration_ms, step_passed, assertions, excerpt,
+                        step_id,
+                        name,
+                        method,
+                        _redact(str(response.request.url), secrets),
+                        response.status_code,
+                        duration_ms,
+                        step_passed,
+                        assertions,
+                        excerpt,
                     )
                 )
             except (httpx.HTTPError, VariableError, ValueError, TypeError) as exc:
                 duration_ms = (time.perf_counter() - started_step) * 1000
                 result.steps.append(
                     StepResult(
-                        step_id, name, method, _redact(str(step.get("url", "")), secrets),
-                        None, duration_ms, False,
+                        step_id,
+                        name,
+                        method,
+                        _redact(str(step.get("url", "")), secrets),
+                        None,
+                        duration_ms,
+                        False,
                         error=_redact(f"{type(exc).__name__}: {exc}", secrets),
                     )
                 )
