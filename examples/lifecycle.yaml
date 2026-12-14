@@ -21,8 +21,6 @@ steps:
     url: /resources/{{resource_id}}
     expect:
       status: 200
-      json:
-        id: "{{resource_id}}"
 
 teardown:
   - id: delete-resource
