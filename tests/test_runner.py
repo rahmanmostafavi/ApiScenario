@@ -293,9 +293,7 @@ def test_setup_failure_skips_tests_but_still_runs_teardown():
 
 
 def test_progress_callback_receives_each_completed_step_in_execution_order():
-    client = httpx.Client(
-        transport=httpx.MockTransport(lambda request: httpx.Response(200))
-    )
+    client = httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(200)))
     scenario = {
         "name": "progress",
         "base_url": "https://api.example.test",
