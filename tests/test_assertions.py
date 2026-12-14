@@ -1,5 +1,3 @@
-from types import SimpleNamespace
-
 from apiscenario.assertions import evaluate_assertions
 
 
