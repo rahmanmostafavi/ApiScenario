@@ -1,6 +1,6 @@
 import pytest
 
-from apis_cenario.variables import (
+from apiscenario.variables import (
     VariableError,
     extract_json_path,
     resolve_string,
