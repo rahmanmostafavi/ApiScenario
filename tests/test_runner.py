@@ -36,9 +36,7 @@ def test_runner_executes_steps_and_extracts_variables():
 
 
 def test_runner_marks_assertion_failure():
-    client = httpx.Client(
-        transport=httpx.MockTransport(lambda request: httpx.Response(404))
-    )
+    client = httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(404)))
     scenario = {
         "name": "failure",
         "base_url": "https://api.example.test",
