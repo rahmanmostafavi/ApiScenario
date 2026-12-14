@@ -14,7 +14,7 @@ from .models import AssertionResult, ScenarioResult, StepResult
 from .variables import VariableError, extract_json_path, resolve_value
 
 _DEFAULT_RETRY_STATUSES = {429, 500, 502, 503, 504}
-_ENV_TOKEN = re.compile(r"{{\\s*env:([A-Za-z_][A-Za-z0-9_]*)\\s*}}")
+_ENV_TOKEN = re.compile(r"{{\s*env:([A-Za-z_][A-Za-z0-9_]*)\s*}}")
 
 
 def _redact(value: Any, secrets: list[str]) -> Any:
