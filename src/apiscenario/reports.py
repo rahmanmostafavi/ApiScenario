@@ -63,7 +63,7 @@ section {{
 <h1>{html.escape(result.scenario_name)}</h1>
 <p>Result: {"PASSED" if result.passed else "FAILED"} |
 {result.passed_count}/{result.total} steps passed</p>
-{''.join(rows)}
+{"".join(rows)}
 </body>
 </html>"""
     Path(path).write_text(page, encoding="utf-8")
