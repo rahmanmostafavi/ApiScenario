@@ -13,9 +13,7 @@ def evaluate_assertions(
     if "status" in expectations:
         expected = expectations["status"]
         actual = response.status_code
-        results.append(
-            AssertionResult("HTTP status", actual == expected, expected, actual)
-        )
+        results.append(AssertionResult("HTTP status", actual == expected, expected, actual))
 
     for name, rule in expectations.get("headers", {}).items():
         actual = response.headers.get(name)
@@ -32,13 +30,18 @@ def evaluate_assertions(
             payload = response.json()
             _evaluate_json_rules(payload, expectations["json"], "$", results)
         except ValueError as exc:
-            results.append(AssertionResult("Response is valid JSON", False, "JSON", str(exc)))
+            results.append(
+                AssertionResult("Response is valid JSON", False, "JSON", str(exc))
+            )
 
     if "max_duration_ms" in expectations:
         maximum = float(expectations["max_duration_ms"])
         results.append(
             AssertionResult(
-                "Response time limit", duration_ms <= maximum, maximum, round(duration_ms, 2)
+                "Response time limit",
+                duration_ms <= maximum,
+                maximum,
+                round(duration_ms, 2),
             )
         )
     return results
@@ -50,35 +53,55 @@ def _evaluate_json_rules(
     if not isinstance(rules, dict):
         results.append(AssertionResult(f"JSON rule at {path}", False, "object", rules))
         return
+
     for key, rule in rules.items():
         current_path = f"{path}.{key}"
         exists = isinstance(payload, dict) and key in payload
         actual = payload.get(key) if exists else None
+
         if isinstance(rule, dict) and set(rule) == {"exists"}:
             expected = bool(rule["exists"])
             results.append(
-                AssertionResult(f"JSON {current_path} exists", exists == expected, expected, exists)
+                AssertionResult(
+                    f"JSON {current_path} exists", exists == expected, expected, exists
+                )
             )
         elif isinstance(rule, dict) and set(rule) == {"contains"}:
             expected = rule["contains"]
-            passed = (\n                exists and expected in actual\n                if isinstance(actual, (str, list, dict))\n                else False\n            )
+            passed = (
+                exists and expected in actual
+                if isinstance(actual, (str, list, dict))
+                else False
+            )
             results.append(
-                AssertionResult(f"JSON {current_path} contains", passed, expected, actual)
+                AssertionResult(
+                    f"JSON {current_path} contains", passed, expected, actual
+                )
             )
         elif isinstance(rule, dict) and set(rule) == {"type"}:
             expected = rule["type"]
             actual_type = type(actual).__name__ if exists else "missing"
             results.append(
                 AssertionResult(
-                    f"JSON {current_path} type", actual_type == expected, expected, actual_type
+                    f"JSON {current_path} type",
+                    actual_type == expected,
+                    expected,
+                    actual_type,
                 )
             )
         elif isinstance(rule, dict):
             if not exists:
-                results.append(AssertionResult(f"JSON {current_path}", False, rule, None))
+                results.append(
+                    AssertionResult(f"JSON {current_path}", False, rule, None)
+                )
             else:
                 _evaluate_json_rules(actual, rule, current_path, results)
         else:
             results.append(
-                AssertionResult(\n                    f"JSON {current_path} equals", exists and actual == rule, rule, actual\n                )
+                AssertionResult(
+                    f"JSON {current_path} equals",
+                    exists and actual == rule,
+                    rule,
+                    actual,
+                )
             )
