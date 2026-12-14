@@ -29,9 +29,7 @@ def run_scenario(scenario: dict[str, Any], *, client: httpx.Client | None = None
             started_step = time.perf_counter()
             try:
                 request_url = resolve_value(step["url"], variables)
-                url = urljoin(
-                    scenario["base_url"].rstrip("/") + "/", request_url.lstrip("/")
-                )
+                url = urljoin(scenario["base_url"].rstrip("/") + "/", request_url.lstrip("/"))
                 kwargs = {
                     "headers": resolve_value(step.get("headers", {}), variables),
                     "params": resolve_value(step.get("query", {}), variables),
@@ -46,9 +44,7 @@ def run_scenario(scenario: dict[str, Any], *, client: httpx.Client | None = None
 
                 response = http.request(method, url, **kwargs)
                 duration_ms = (time.perf_counter() - started_step) * 1000
-                assertions = evaluate_assertions(
-                    response, step.get("expect", {}), duration_ms
-                )
+                assertions = evaluate_assertions(response, step.get("expect", {}), duration_ms)
                 step_passed = all(item.passed for item in assertions)
 
                 if "extract" in step:
