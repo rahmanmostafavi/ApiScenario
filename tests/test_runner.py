@@ -128,3 +128,27 @@ def test_runner_redacts_profile_secrets_from_response_and_assertions():
     serialized = str(result.to_dict())
     assert secret not in serialized
     assert "[REDACTED]" in serialized
+
+
+def test_runner_redacts_direct_environment_variable_references(monkeypatch):
+    secret = "legacy-env-secret"
+    monkeypatch.setenv("APISCENARIO_TEST_SECRET", secret)
+    client = httpx.Client(
+        transport=httpx.MockTransport(lambda request: httpx.Response(200, text=secret))
+    )
+    scenario = {
+        "name": "environment secret",
+        "base_url": "https://api.example.test",
+        "steps": [
+            {
+                "id": "echo",
+                "method": "GET",
+                "url": "/echo",
+                "headers": {"Authorization": "Bearer {{env:APISCENARIO_TEST_SECRET}}"},
+            }
+        ],
+    }
+    result = run_scenario(scenario, client=client)
+    client.close()
+    assert secret not in str(result.to_dict())
+    assert "[REDACTED]" in result.steps[0].response_excerpt
