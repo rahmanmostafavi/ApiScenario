@@ -12,9 +12,7 @@ from .models import ScenarioResult, StepResult
 from .variables import VariableError, extract_json_path, resolve_value
 
 
-def run_scenario(
-    scenario: dict[str, Any], *, client: httpx.Client | None = None
-) -> ScenarioResult:
+def run_scenario(scenario: dict[str, Any], *, client: httpx.Client | None = None) -> ScenarioResult:
     started = datetime.now(UTC).isoformat()
     result = ScenarioResult(scenario["name"], started, started)
     variables = dict(scenario.get("variables", {}))
@@ -28,11 +26,12 @@ def run_scenario(
             step_id = step["id"]
             method = step["method"].upper()
             name = step.get("name", step_id)
-            response = None
             started_step = time.perf_counter()
             try:
                 request_url = resolve_value(step["url"], variables)
-                url = urljoin(scenario["base_url"].rstrip("/") + "/", request_url.lstrip("/"))
+                url = urljoin(
+                    scenario["base_url"].rstrip("/") + "/", request_url.lstrip("/")
+                )
                 kwargs = {
                     "headers": resolve_value(step.get("headers", {}), variables),
                     "params": resolve_value(step.get("query", {}), variables),
@@ -44,38 +43,55 @@ def run_scenario(
                         kwargs["json"] = body
                     else:
                         kwargs["content"] = body
+
                 response = http.request(method, url, **kwargs)
                 duration_ms = (time.perf_counter() - started_step) * 1000
-                assertions = evaluate_assertions(response, step.get("expect", {}), duration_ms)
+                assertions = evaluate_assertions(
+                    response, step.get("expect", {}), duration_ms
+                )
                 step_passed = all(item.passed for item in assertions)
+
                 if "extract" in step:
                     try:
                         payload = response.json()
                         for variable_name, json_path in step["extract"].items():
                             variables[variable_name] = extract_json_path(payload, json_path)
                     except (ValueError, VariableError) as exc:
-                        assertions.append(
-                            _failed_extraction(str(exc))
-                        )
+                        assertions.append(_failed_extraction(str(exc)))
                         step_passed = False
+
                 excerpt = response.text[:1000]
                 result.steps.append(
                     StepResult(
-                        step_id, name, method, str(response.request.url), response.status_code,
-                        duration_ms, step_passed, assertions, excerpt
+                        step_id,
+                        name,
+                        method,
+                        str(response.request.url),
+                        response.status_code,
+                        duration_ms,
+                        step_passed,
+                        assertions,
+                        excerpt,
                     )
                 )
             except (httpx.HTTPError, VariableError, ValueError, TypeError) as exc:
                 duration_ms = (time.perf_counter() - started_step) * 1000
                 result.steps.append(
                     StepResult(
-                        step_id, name, method, str(step.get("url", "")), None, duration_ms,
-                        False, error=f"{type(exc).__name__}: {exc}"
+                        step_id,
+                        name,
+                        method,
+                        str(step.get("url", "")),
+                        None,
+                        duration_ms,
+                        False,
+                        error=f"{type(exc).__name__}: {exc}",
                     )
                 )
     finally:
         if owns_client:
             http.close()
+
     result.finished_at = datetime.now(UTC).isoformat()
     return result
 
