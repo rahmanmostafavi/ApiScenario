@@ -40,9 +40,7 @@ def test_runner_marks_assertion_failure():
     scenario = {
         "name": "failure",
         "base_url": "https://api.example.test",
-        "steps": [
-            {"id": "missing", "method": "GET", "url": "/missing", "expect": {"status": 200}}
-        ],
+        "steps": [{"id": "missing", "method": "GET", "url": "/missing", "expect": {"status": 200}}],
     }
     result = run_scenario(scenario, client=client)
     client.close()
