@@ -1,5 +1,5 @@
 [project]
-name = "apis-cenario"
+name = "apiscenario"
 version = "0.1.0"
 description = "Scenario-driven API testing and automation"
 readme = "README.md"
@@ -21,14 +21,14 @@ dev = [
 ]
 
 [project.scripts]
-apiscenario = "apis_cenario.cli:app"
+apiscenario = "apiscenario.cli:app"
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/apis_cenario"]
+packages = ["src/apiscenario"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
