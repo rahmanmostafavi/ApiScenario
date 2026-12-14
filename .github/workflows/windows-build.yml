@@ -1,0 +1,32 @@
+name: Windows Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Set up Python
+        run: uv python install 3.12
+      - name: Install build dependencies
+        run: uv sync --extra desktop --extra packaging
+      - name: Build CLI executable
+        run: uv run pyinstaller --noconfirm --clean --onefile --name apiscenario --paths src packaging/windows/cli_entry.py
+      - name: Build desktop executable
+        run: uv run pyinstaller --noconfirm --clean --onefile --windowed --name ApiScenario-Desktop --paths src --collect-all PySide6 --collect-all shiboken6 packaging/windows/gui_entry.py
+      - name: Upload Windows executables
+        uses: actions/upload-artifact@v4
+        with:
+          name: ApiScenario-Windows
+          path: |
+            dist/apiscenario.exe
+            dist/ApiScenario-Desktop.exe
+          if-no-files-found: error
+          retention-days: 14
