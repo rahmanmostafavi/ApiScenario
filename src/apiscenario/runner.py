@@ -3,6 +3,7 @@
 import os
 import re
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urljoin
@@ -143,6 +144,7 @@ def run_scenario(
     *,
     client: httpx.Client | None = None,
     secret_values: list[str] | None = None,
+    progress_callback: Callable[[StepResult], None] | None = None,
 ) -> ScenarioResult:
     started = datetime.now(UTC).isoformat()
     result = ScenarioResult(scenario["name"], started, started)
@@ -159,16 +161,24 @@ def run_scenario(
         for step in scenario.get("setup", []):
             step_result = _execute_step(http, scenario, step, variables, secrets, "setup")
             result.steps.append(step_result)
+            if progress_callback is not None:
+                progress_callback(step_result)
             if not step_result.passed:
                 setup_passed = False
                 break
 
         if setup_passed:
             for step in scenario["steps"]:
-                result.steps.append(_execute_step(http, scenario, step, variables, secrets, "test"))
+                step_result = _execute_step(http, scenario, step, variables, secrets, "test")
+                result.steps.append(step_result)
+                if progress_callback is not None:
+                    progress_callback(step_result)
 
         for step in scenario.get("teardown", []):
-            result.steps.append(_execute_step(http, scenario, step, variables, secrets, "teardown"))
+            step_result = _execute_step(http, scenario, step, variables, secrets, "teardown")
+            result.steps.append(step_result)
+            if progress_callback is not None:
+                progress_callback(step_result)
     finally:
         if owns_client:
             http.close()
