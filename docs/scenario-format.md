@@ -113,6 +113,47 @@ expect:
 
 The current JSON assertion implementation is object-oriented: nested JSON rules address object properties. Array selection is supported by extraction paths, not yet by assertion rules.
 
+## Setup and teardown
+
+Optional `setup` and `teardown` arrays use the same request-step format as the main `steps` array.
+
+- `setup` runs before the main test steps. Extracted variables are available to later setup steps, tests, and teardown.
+- If a setup step fails, remaining setup steps and all main test steps are skipped.
+- `teardown` runs after the main test phase, including when setup or a test step fails. It is intended for deleting temporary resources and restoring test data.
+- Teardown steps run sequentially. A teardown failure marks the overall scenario as failed.
+- Lifecycle results appear in reports with `setup.`, `test.`, and `teardown.` step ID prefixes.
+
+Example:
+
+```yaml
+name: Temporary resource lifecycle
+base_url: https://api.example.com
+setup:
+  - id: create-resource
+    method: POST
+    url: /resources
+    body:
+      name: temporary
+    expect:
+      status: 201
+    extract:
+      resource_id: $.id
+steps:
+  - id: read-resource
+    method: GET
+    url: /resources/{{resource_id}}
+    expect:
+      status: 200
+teardown:
+  - id: delete-resource
+    method: DELETE
+    url: /resources/{{resource_id}}
+    expect:
+      status: 204
+```
+
+Treat teardown as cleanup logic: design it to be safe and repeatable, and avoid using production data for destructive tests.
+
 ## Execution behavior
 
-Steps run sequentially. A failed request or assertion does not prevent later steps from running. The overall run fails if any step fails.
+Steps within each phase run sequentially. A failed main test does not prevent later main tests from running. A failed setup step stops the setup and skips main tests. Teardown is still attempted. The overall run fails if any executed step fails.
