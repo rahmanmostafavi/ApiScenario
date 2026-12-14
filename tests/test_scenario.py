@@ -89,8 +89,13 @@ def test_valid_lifecycle_steps_are_accepted(phase):
     [
         ("setup", "not-a-list"),
         ("teardown", [{"id": "bad id", "method": "DELETE", "url": "/resource"}]),
-        ("setup", [{"id": "duplicate", "method": "POST", "url": "/a"},
-                   {"id": "duplicate", "method": "POST", "url": "/b"}]),
+        (
+            "setup",
+            [
+                {"id": "duplicate", "method": "POST", "url": "/a"},
+                {"id": "duplicate", "method": "POST", "url": "/b"},
+            ],
+        ),
     ],
 )
 def test_invalid_lifecycle_steps_are_rejected(phase, invalid_steps):
