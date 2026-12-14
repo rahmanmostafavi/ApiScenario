@@ -165,14 +165,10 @@ def run_scenario(
 
         if setup_passed:
             for step in scenario["steps"]:
-                result.steps.append(
-                    _execute_step(http, scenario, step, variables, secrets, "test")
-                )
+                result.steps.append(_execute_step(http, scenario, step, variables, secrets, "test"))
 
         for step in scenario.get("teardown", []):
-            result.steps.append(
-                _execute_step(http, scenario, step, variables, secrets, "teardown")
-            )
+            result.steps.append(_execute_step(http, scenario, step, variables, secrets, "teardown"))
     finally:
         if owns_client:
             http.close()
