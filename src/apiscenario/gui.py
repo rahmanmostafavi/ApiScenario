@@ -18,9 +18,9 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMainWindow,
     QMessageBox,
-    QPushButton,
     QPlainTextEdit,
     QProgressBar,
+    QPushButton,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -223,7 +223,9 @@ class MainWindow(QMainWindow):
     def save_json(self) -> None:
         if self.result is None:
             return
-        path, _ = QFileDialog.getSaveFileName(self, "Save JSON report", "report.json", "JSON (*.json)")
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Save JSON report", "report.json", "JSON (*.json)"
+        )
         if path:
             write_json_report(self.result, path)
             self.status.setText(f"JSON report saved: {path}")
@@ -231,7 +233,9 @@ class MainWindow(QMainWindow):
     def save_html(self) -> None:
         if self.result is None:
             return
-        path, _ = QFileDialog.getSaveFileName(self, "Save HTML report", "report.html", "HTML (*.html)")
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Save HTML report", "report.html", "HTML (*.html)"
+        )
         if path:
             write_html_report(self.result, path)
             self.status.setText(f"HTML report saved: {path}")
