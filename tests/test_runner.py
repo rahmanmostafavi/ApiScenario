@@ -274,10 +274,14 @@ def test_setup_failure_skips_tests_but_still_runs_teardown():
             }
         ],
         "steps": [{"id": "main", "method": "GET", "url": "/must-not-run"}],
-        "teardown": [{
-            "id": "cleanup", "method": "DELETE", "url": "/cleanup",
-            "expect": {"status": 204},
-        }],
+        "teardown": [
+            {
+                "id": "cleanup",
+                "method": "DELETE",
+                "url": "/cleanup",
+                "expect": {"status": 204},
+            }
+        ],
     }
     result = run_scenario(scenario, client=client)
     client.close()
