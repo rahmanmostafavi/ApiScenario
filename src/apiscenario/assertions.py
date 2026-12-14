@@ -59,7 +59,8 @@ def _evaluate_json_rules(
 
         if isinstance(rule, dict) and set(rule) == {"exists"}:
             expected = bool(rule["exists"])
-            results.append(AssertionResult(f"JSON {current_path} exists", exists == expected, expected, exists))
+            description = f"JSON {current_path} exists"
+            results.append(AssertionResult(description, exists == expected, expected, exists))
         elif isinstance(rule, dict) and set(rule) == {"contains"}:
             expected = rule["contains"]
             actual_is_container = isinstance(actual, (str, list, dict))
