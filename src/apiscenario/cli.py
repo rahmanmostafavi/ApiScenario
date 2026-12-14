@@ -31,7 +31,9 @@ def validate(scenario_file: Path) -> None:
     except ScenarioError as exc:
         console.print(f"[red]Invalid scenario:[/red] {exc}")
         raise typer.Exit(2) from exc
-    console.print(f"[green]Valid:[/green] {scenario['name']} ({len(scenario['steps'])} steps)")
+    console.print(
+        f"[green]Valid:[/green] {scenario['name']} ({len(scenario['steps'])} steps)"
+    )
 
 
 @app.command()
@@ -55,14 +57,13 @@ def run(
     table.add_column("Duration", justify="right")
     for step in result.steps:
         table.add_row(
-            step.name, step.method,
+            step.name,
+            step.method,
             "[green]PASS[/green]" if step.passed else "[red]FAIL[/red]",
             f"{step.duration_ms:.2f} ms",
         )
     console.print(table)
-    console.print(
-        f"Passed: {result.passed_count} | Failed: {result.failed_count}"
-    )
+    console.print(f"Passed: {result.passed_count} | Failed: {result.failed_count}")
     if json_report:
         write_json_report(result, json_report)
         console.print(f"JSON report: {json_report}")
