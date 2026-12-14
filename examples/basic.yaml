@@ -1,0 +1,21 @@
+name: Public HTTP test example
+base_url: https://httpbin.org
+timeout: 10
+variables:
+  request_tag: apiscenario-demo
+steps:
+  - id: inspect
+    name: Inspect request metadata
+    method: GET
+    url: /anything/{{request_tag}}
+    expect:
+      status: 200
+      json:
+        url:
+          contains: apiscenario-demo
+  - id: no-content
+    name: Verify no-content response
+    method: GET
+    url: /status/204
+    expect:
+      status: 204
