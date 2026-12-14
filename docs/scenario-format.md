@@ -7,7 +7,7 @@ ApiScenario accepts YAML (`.yaml`, `.yml`) and JSON (`.json`) files.
 | Property | Required | Description |
 |---|---:|---|
 | `name` | Yes | Human-readable scenario name |
-| `base_url` | Yes | Absolute HTTP or HTTPS base URL |
+| `base_url` | Yes | Absolute HTTP or HTTPS base URL; can be overridden by an environment profile |
 | `steps` | Yes | Ordered, non-empty list of requests |
 | `variables` | No | Initial key/value variables |
 | `timeout` | No | Default request timeout in seconds (15) |
@@ -29,7 +29,7 @@ ApiScenario accepts YAML (`.yaml`, `.yml`) and JSON (`.json`) files.
 
 ## Variables
 
-Use `{{name}}` in string values. Environment variables can be referenced as `{{env:API_TOKEN}}`. Undefined variables cause the step to fail; they are never silently replaced.
+Use `{{name}}` in string values. Environment variables can also be referenced directly as `{{env:VARIABLE_NAME}}`. Undefined variables cause the step to fail; they are never silently replaced.
 
 After a response, values can be extracted for later steps:
 
@@ -39,6 +39,35 @@ extract:
 ```
 
 JSON paths currently support object properties and numeric array indexes, such as `$.items.0.id`.
+
+## Environment profiles
+
+Keep environment-specific URLs and non-secret overrides outside the scenario file. Create a YAML file with an `environments` mapping:
+
+```yaml
+environments:
+  staging:
+    base_url: https://staging-api.example.com
+    variables:
+      api_version: v1
+    secrets:
+      api_token: APISCENARIO_STAGING_TOKEN
+```
+
+The `secrets` mapping connects a scenario variable name to an operating-system environment variable. The secret value is read at runtime and must not be written into the profile file.
+
+Run the scenario with:
+
+```bash
+# Set the secret in the current shell/session first.
+apiscenario run examples/basic.yaml --env staging --env-file examples/environments.yaml
+```
+
+The same options work with `uv run apiscenario`. `--env` and `--env-file` must be supplied together. A missing profile or secret environment variable stops execution before any HTTP request is sent.
+
+Precedence is: scenario variables, then profile variables/secrets, then values extracted from responses during execution. The profile's `base_url` overrides the scenario's base URL when provided.
+
+Values declared under `secrets` are redacted from response excerpts, assertion values, request URLs, and step errors in generated reports. Secret values are not persisted by ApiScenario. Avoid placing secrets in ordinary scenario variables, assertion literals, or response data unless they are configured through the profile's `secrets` mapping.
 
 ## Retry policy
 
@@ -86,4 +115,4 @@ The current JSON assertion implementation is object-oriented: nested JSON rules 
 
 ## Execution behavior
 
-Steps run sequentially. A failed request or assertion does not prevent later steps from running. The overall run fails if any step fails. Extracted variables are available to subsequent steps only.
+Steps run sequentially. A failed request or assertion does not prevent later steps from running. The overall run fails if any step fails.
