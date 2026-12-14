@@ -14,6 +14,19 @@ from .variables import VariableError, extract_json_path, resolve_value
 _DEFAULT_RETRY_STATUSES = {429, 500, 502, 503, 504}
 
 
+def _redact(value: Any, secrets: list[str]) -> Any:
+    if isinstance(value, str):
+        for secret in secrets:
+            if secret:
+                value = value.replace(secret, "[REDACTED]")
+        return value
+    if isinstance(value, list):
+        return [_redact(item, secrets) for item in value]
+    if isinstance(value, dict):
+        return {key: _redact(item, secrets) for key, item in value.items()}
+    return value
+
+
 def _request_with_retry(
     client: httpx.Client, method: str, url: str, kwargs: dict[str, Any], retry: dict[str, Any]
 ) -> httpx.Response:
@@ -34,10 +47,16 @@ def _request_with_retry(
     raise RuntimeError("Retry loop ended without a response.")
 
 
-def run_scenario(scenario: dict[str, Any], *, client: httpx.Client | None = None) -> ScenarioResult:
+def run_scenario(
+    scenario: dict[str, Any],
+    *,
+    client: httpx.Client | None = None,
+    secret_values: list[str] | None = None,
+) -> ScenarioResult:
     started = datetime.now(UTC).isoformat()
     result = ScenarioResult(scenario["name"], started, started)
     variables = dict(scenario.get("variables", {}))
+    secrets = [value for value in (secret_values or []) if value]
     owns_client = client is None
     http = client or httpx.Client(
         timeout=float(scenario.get("timeout", 15)),
@@ -63,12 +82,10 @@ def run_scenario(scenario: dict[str, Any], *, client: httpx.Client | None = None
                         kwargs["json"] = body
                     else:
                         kwargs["content"] = body
-
                 response = _request_with_retry(http, method, url, kwargs, step.get("retry", {}))
                 duration_ms = (time.perf_counter() - started_step) * 1000
                 assertions = evaluate_assertions(response, step.get("expect", {}), duration_ms)
                 step_passed = all(item.passed for item in assertions)
-
                 if "extract" in step:
                     try:
                         payload = response.json()
@@ -77,39 +94,29 @@ def run_scenario(scenario: dict[str, Any], *, client: httpx.Client | None = None
                     except (ValueError, VariableError) as exc:
                         assertions.append(_failed_extraction(str(exc)))
                         step_passed = False
-
-                excerpt = response.text[:1000]
+                excerpt = _redact(response.text[:1000], secrets)
+                for assertion in assertions:
+                    assertion.expected = _redact(assertion.expected, secrets)
+                    assertion.actual = _redact(assertion.actual, secrets)
+                    assertion.error = _redact(assertion.error, secrets)
                 result.steps.append(
                     StepResult(
-                        step_id,
-                        name,
-                        method,
-                        str(response.request.url),
-                        response.status_code,
-                        duration_ms,
-                        step_passed,
-                        assertions,
-                        excerpt,
+                        step_id, name, method, _redact(str(response.request.url), secrets),
+                        response.status_code, duration_ms, step_passed, assertions, excerpt,
                     )
                 )
             except (httpx.HTTPError, VariableError, ValueError, TypeError) as exc:
                 duration_ms = (time.perf_counter() - started_step) * 1000
                 result.steps.append(
                     StepResult(
-                        step_id,
-                        name,
-                        method,
-                        str(step.get("url", "")),
-                        None,
-                        duration_ms,
-                        False,
-                        error=f"{type(exc).__name__}: {exc}",
+                        step_id, name, method, _redact(str(step.get("url", "")), secrets),
+                        None, duration_ms, False,
+                        error=_redact(f"{type(exc).__name__}: {exc}", secrets),
                     )
                 )
     finally:
         if owns_client:
             http.close()
-
     result.finished_at = datetime.now(UTC).isoformat()
     return result
 
