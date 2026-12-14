@@ -67,7 +67,7 @@ The same options work with `uv run apiscenario`. `--env` and `--env-file` must b
 
 Precedence is: scenario variables, then profile variables/secrets, then values extracted from responses during execution. The profile's `base_url` overrides the scenario's base URL when provided.
 
-Values declared under `secrets` are redacted from response excerpts, assertion values, request URLs, and step errors in generated reports. Secret values are not persisted by ApiScenario. Avoid placing secrets in ordinary scenario variables, assertion literals, or response data unless they are configured through the profile's `secrets` mapping.
+Values declared under `secrets` and values referenced through `{{env:VARIABLE_NAME}}` are redacted from response excerpts, assertion values, request URLs, and step errors in generated reports. Secret values are not persisted by ApiScenario. Avoid placing secrets in ordinary scenario variables, assertion literals, or response data unless they are configured through the profile's `secrets` mapping.
 
 ## Retry policy
 
