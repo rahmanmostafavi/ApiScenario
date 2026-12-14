@@ -14,9 +14,19 @@ def test_runner_executes_steps_and_extracts_variables():
         "name": "workflow",
         "base_url": "https://api.example.test",
         "steps": [
-            {"id": "create", "method": "GET", "url": "/users", "expect": {"status": 200},
-             "extract": {"user_id": "$.data.id"}},
-            {"id": "read", "method": "GET", "url": "/users/{{user_id}}", "expect": {"status": 200}},
+            {
+                "id": "create",
+                "method": "GET",
+                "url": "/users",
+                "expect": {"status": 200},
+                "extract": {"user_id": "$.data.id"},
+            },
+            {
+                "id": "read",
+                "method": "GET",
+                "url": "/users/{{user_id}}",
+                "expect": {"status": 200},
+            },
         ],
     }
     result = run_scenario(scenario, client=client)
@@ -28,8 +38,11 @@ def test_runner_executes_steps_and_extracts_variables():
 def test_runner_marks_assertion_failure():
     client = httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(404)))
     scenario = {
-        "name": "failure", "base_url": "https://api.example.test",
-        "steps": [{"id": "missing", "method": "GET", "url": "/missing", "expect": {"status": 200}}],
+        "name": "failure",
+        "base_url": "https://api.example.test",
+        "steps": [
+            {"id": "missing", "method": "GET", "url": "/missing", "expect": {"status": 200}}
+        ],
     }
     result = run_scenario(scenario, client=client)
     client.close()
@@ -47,12 +60,17 @@ def test_runner_retries_transient_status_then_passes():
 
     client = httpx.Client(transport=httpx.MockTransport(handler))
     scenario = {
-        "name": "retry", "base_url": "https://api.example.test",
-        "steps": [{
-            "id": "health", "method": "GET", "url": "/health",
-            "retry": {"attempts": 3, "delay_seconds": 0, "statuses": [503]},
-            "expect": {"status": 200},
-        }],
+        "name": "retry",
+        "base_url": "https://api.example.test",
+        "steps": [
+            {
+                "id": "health",
+                "method": "GET",
+                "url": "/health",
+                "retry": {"attempts": 3, "delay_seconds": 0, "statuses": [503]},
+                "expect": {"status": 200},
+            }
+        ],
     }
     result = run_scenario(scenario, client=client)
     client.close()
@@ -70,11 +88,17 @@ def test_runner_does_not_retry_non_configured_status():
 
     client = httpx.Client(transport=httpx.MockTransport(handler))
     scenario = {
-        "name": "no retry", "base_url": "https://api.example.test",
-        "steps": [{
-            "id": "request", "method": "GET", "url": "/",
-            "retry": {"attempts": 4, "statuses": [503]}, "expect": {"status": 200},
-        }],
+        "name": "no retry",
+        "base_url": "https://api.example.test",
+        "steps": [
+            {
+                "id": "request",
+                "method": "GET",
+                "url": "/",
+                "retry": {"attempts": 4, "statuses": [503]},
+                "expect": {"status": 200},
+            }
+        ],
     }
     result = run_scenario(scenario, client=client)
     client.close()
@@ -84,16 +108,21 @@ def test_runner_does_not_retry_non_configured_status():
 
 def test_runner_redacts_profile_secrets_from_response_and_assertions():
     secret = "sensitive-token-value"
-    client = httpx.Client(transport=httpx.MockTransport(
-        lambda request: httpx.Response(200, json={"token": secret})
-    ))
+    client = httpx.Client(
+        transport=httpx.MockTransport(lambda request: httpx.Response(200, json={"token": secret}))
+    )
     scenario = {
-        "name": "secret redaction", "base_url": "https://api.example.test",
-        "steps": [{
-            "id": "echo", "method": "GET", "url": "/echo",
-            "headers": {"Authorization": "Bearer {{api_token}}"},
-            "expect": {"status": 200, "json": {"token": secret}},
-        }],
+        "name": "secret redaction",
+        "base_url": "https://api.example.test",
+        "steps": [
+            {
+                "id": "echo",
+                "method": "GET",
+                "url": "/echo",
+                "headers": {"Authorization": "Bearer {{api_token}}"},
+                "expect": {"status": 200, "json": {"token": secret}},
+            }
+        ],
         "variables": {"api_token": secret},
     }
     result = run_scenario(scenario, client=client, secret_values=[secret])
