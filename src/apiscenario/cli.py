@@ -7,6 +7,7 @@ from rich.console import Console
 from rich.table import Table
 
 from . import __version__
+from .environments import EnvironmentError, apply_environment_profile, load_environment_profile
 from .reports import write_html_report, write_json_report
 from .runner import run_scenario
 from .scenario import ScenarioError, load_scenario
@@ -39,15 +40,26 @@ def run(
     scenario_file: Path,
     json_report: Path | None = JSON_REPORT_OPTION,
     html_report: Path | None = HTML_REPORT_OPTION,
+    environment: str | None = typer.Option(None, "--env", help="Environment profile name."),
+    environment_file: Path | None = typer.Option(
+        None, "--env-file", help="YAML file containing environment profiles."
+    ),
 ) -> None:
     """Execute a scenario and optionally export reports."""
     try:
         scenario = load_scenario(scenario_file)
-        result = run_scenario(scenario)
-    except ScenarioError as exc:
+        secret_values: list[str] = []
+        if environment and not environment_file:
+            raise EnvironmentError("--env-file is required when --env is used.")
+        if environment_file and not environment:
+            raise EnvironmentError("--env is required when --env-file is used.")
+        if environment:
+            profile = load_environment_profile(environment_file, environment)
+            scenario, secret_values = apply_environment_profile(scenario, profile)
+        result = run_scenario(scenario, secret_values=secret_values)
+    except (ScenarioError, EnvironmentError) as exc:
         console.print(f"[red]Scenario error:[/red] {exc}")
         raise typer.Exit(2) from exc
-
     table = Table(title=result.scenario_name)
     table.add_column("Step")
     table.add_column("Method")
@@ -55,8 +67,7 @@ def run(
     table.add_column("Duration", justify="right")
     for step in result.steps:
         table.add_row(
-            step.name,
-            step.method,
+            step.name, step.method,
             "[green]PASS[/green]" if step.passed else "[red]FAIL[/red]",
             f"{step.duration_ms:.2f} ms",
         )
