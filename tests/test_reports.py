@@ -1,7 +1,7 @@
 import json
 
-from apis_cenario.models import ScenarioResult, StepResult
-from apis_cenario.reports import write_html_report, write_json_report
+from apiscenario.models import ScenarioResult, StepResult
+from apiscenario.reports import write_html_report, write_json_report
 
 
 def sample_result():
