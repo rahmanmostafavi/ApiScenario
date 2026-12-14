@@ -1,10 +1,10 @@
 # ApiScenario
 
-**API Scenario Testing and Automation** — a scenario-driven HTTP API testing tool with a CLI-first workflow and a Windows desktop application roadmap.
+**API Scenario Testing and Automation** — a scenario-driven HTTP API testing tool with a CLI and Windows desktop workflows.
 
 ApiScenario lets you describe multi-step API workflows in YAML or JSON, execute them in order, pass values between steps, validate responses, and export machine-readable or HTML reports.
 
-> Current status: early development (0.x). The first release focuses on a reliable CLI engine. The desktop interface and Windows packaging will follow after the execution model is validated.
+> Current status: early development (0.x). The CLI engine and initial PySide6 desktop interface are available; Windows packaging is in progress.
 
 ## Features
 
@@ -19,6 +19,7 @@ ApiScenario lets you describe multi-step API workflows in YAML or JSON, execute 
 - Continue-on-failure execution so one run can report multiple failures.
 - JSON and standalone HTML reports.
 - Readable terminal output and non-zero exit code when a run fails.
+- Initial PySide6 desktop interface with background execution and live step results.
 
 ## Requirements
 
@@ -82,6 +83,17 @@ apiscenario run examples/basic.yaml --env staging --env-file examples/environmen
 
 See [docs/scenario-format.md](docs/scenario-format.md) for profile structure, precedence, secret handling, and the complete scenario format.
 
+## Desktop application
+
+Install the desktop dependency and launch the GUI:
+
+```bash
+uv sync --extra desktop
+uv run apiscenario-gui
+```
+
+The desktop interface supports scenario selection, environment profiles, background execution, live step results, and JSON/HTML report export. Install the `desktop` extra on Windows as well.
+
 ## CLI
 
 ```bash
@@ -120,7 +132,7 @@ uv run ruff format --check .
 - [x] Environment profiles and secret redaction
 - [x] Configurable per-step retry policies
 - [x] Setup/teardown hooks
-- [ ] Windows desktop UI
+- [x] Initial Windows desktop UI (PySide6)
 - [ ] Windows executable build
 
 ## License
