@@ -72,3 +72,29 @@ def test_valid_retry_configuration_passes():
         "statuses": [429, 503],
     }
     validate_scenario(scenario)
+
+
+@pytest.mark.parametrize(
+    "phase",
+    ["setup", "teardown"],
+)
+def test_valid_lifecycle_steps_are_accepted(phase):
+    scenario = valid_scenario()
+    scenario[phase] = [{"id": "prepare", "method": "POST", "url": "/resource"}]
+    validate_scenario(scenario)
+
+
+@pytest.mark.parametrize(
+    "phase, invalid_steps",
+    [
+        ("setup", "not-a-list"),
+        ("teardown", [{"id": "bad id", "method": "DELETE", "url": "/resource"}]),
+        ("setup", [{"id": "duplicate", "method": "POST", "url": "/a"},
+                   {"id": "duplicate", "method": "POST", "url": "/b"}]),
+    ],
+)
+def test_invalid_lifecycle_steps_are_rejected(phase, invalid_steps):
+    scenario = valid_scenario()
+    scenario[phase] = invalid_steps
+    with pytest.raises(ScenarioError):
+        validate_scenario(scenario)
