@@ -30,9 +30,7 @@ def evaluate_assertions(
             payload = response.json()
             _evaluate_json_rules(payload, expectations["json"], "$", results)
         except ValueError as exc:
-            results.append(
-                AssertionResult("Response is valid JSON", False, "JSON", str(exc))
-            )
+            results.append(AssertionResult("Response is valid JSON", False, "JSON", str(exc)))
 
     if "max_duration_ms" in expectations:
         maximum = float(expectations["max_duration_ms"])
@@ -61,47 +59,23 @@ def _evaluate_json_rules(
 
         if isinstance(rule, dict) and set(rule) == {"exists"}:
             expected = bool(rule["exists"])
-            results.append(
-                AssertionResult(
-                    f"JSON {current_path} exists", exists == expected, expected, exists
-                )
-            )
+            results.append(AssertionResult(f"JSON {current_path} exists", exists == expected, expected, exists))
         elif isinstance(rule, dict) and set(rule) == {"contains"}:
             expected = rule["contains"]
-            passed = (
-                exists and expected in actual
-                if isinstance(actual, (str, list, dict))
-                else False
-            )
-            results.append(
-                AssertionResult(
-                    f"JSON {current_path} contains", passed, expected, actual
-                )
-            )
+            passed = exists and expected in actual if isinstance(actual, (str, list, dict)) else False
+            results.append(AssertionResult(f"JSON {current_path} contains", passed, expected, actual))
         elif isinstance(rule, dict) and set(rule) == {"type"}:
             expected = rule["type"]
             actual_type = type(actual).__name__ if exists else "missing"
             results.append(
                 AssertionResult(
-                    f"JSON {current_path} type",
-                    actual_type == expected,
-                    expected,
-                    actual_type,
+                    f"JSON {current_path} type", actual_type == expected, expected, actual_type
                 )
             )
         elif isinstance(rule, dict):
             if not exists:
-                results.append(
-                    AssertionResult(f"JSON {current_path}", False, rule, None)
-                )
+                results.append(AssertionResult(f"JSON {current_path}", False, rule, None))
             else:
                 _evaluate_json_rules(actual, rule, current_path, results)
         else:
-            results.append(
-                AssertionResult(
-                    f"JSON {current_path} equals",
-                    exists and actual == rule,
-                    rule,
-                    actual,
-                )
-            )
+            results.append(AssertionResult(f"JSON {current_path} equals", exists and actual == rule, rule, actual))
