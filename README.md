@@ -13,7 +13,7 @@ ApiScenario lets you describe multi-step API workflows in YAML or JSON, execute 
 - Variable interpolation with `{{variable_name}}`.
 - Environment profiles for Development, Test, Staging, and Production configurations.
 - Secret values loaded from operating-system environment variables and redacted from generated reports.
-- Extract values from JSON responses and reuse them in later requests.
+- Setup and teardown hooks for creating and cleaning temporary test resources.\n- Extract values from JSON responses and reuse them in later requests.
 - Assertions for status codes, response headers, JSON values, and response time.
 - Configurable retry policy for transient HTTP statuses and transport errors.
 - Continue-on-failure execution so one run can report multiple failures.
@@ -119,7 +119,7 @@ uv run ruff format --check .
 - [x] CLI and automated tests
 - [x] Environment profiles and secret redaction
 - [x] Configurable per-step retry policies
-- [ ] Setup/teardown hooks
+- [x] Setup/teardown hooks
 - [ ] Windows desktop UI
 - [ ] Windows executable build
 
