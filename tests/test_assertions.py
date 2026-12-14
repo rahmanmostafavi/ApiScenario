@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-from apis_cenario.assertions import evaluate_assertions
+from apiscenario.assertions import evaluate_assertions
 
 
 class FakeResponse:
