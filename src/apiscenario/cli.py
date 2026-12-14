@@ -13,6 +13,8 @@ from .scenario import ScenarioError, load_scenario
 
 app = typer.Typer(help="Scenario-driven API testing and automation.")
 console = Console()
+JSON_REPORT_OPTION = typer.Option(None, "--json", help="Write a JSON report.")
+HTML_REPORT_OPTION = typer.Option(None, "--html", help="Write an HTML report.")
 
 
 @app.command()
@@ -35,8 +37,8 @@ def validate(scenario_file: Path) -> None:
 @app.command()
 def run(
     scenario_file: Path,
-    json_report: Path | None = typer.Option(None, "--json", help="Write a JSON report."),
-    html_report: Path | None = typer.Option(None, "--html", help="Write an HTML report."),
+    json_report: Path | None = JSON_REPORT_OPTION,
+    html_report: Path | None = HTML_REPORT_OPTION,
 ) -> None:
     """Execute a scenario and optionally export reports."""
     try:
