@@ -86,9 +86,7 @@ class MainWindow(QMainWindow):
         self.run_button = QPushButton("Run scenario")
         self.run_button.clicked.connect(self.run_scenario)
         self.steps_table = QTableWidget(0, 5)
-        self.steps_table.setHorizontalHeaderLabels(
-            ["Step", "Method", "HTTP", "Duration", "Result"]
-        )
+        self.steps_table.setHorizontalHeaderLabels(["Step", "Method", "HTTP", "Duration", "Result"])
         self.steps_table.horizontalHeader().setStretchLastSection(True)
         self.output = QPlainTextEdit()
         self.output.setReadOnly(True)
