@@ -69,34 +69,20 @@ def _validate_retry(retry: Any, prefix: str) -> None:
         raise ScenarioError(f"{prefix} retry statuses must not contain duplicates.")
 
 
-def validate_scenario(data: Any) -> None:
-    if not isinstance(data, dict):
-        raise ScenarioError("Scenario root must be an object.")
-    if not isinstance(data.get("name"), str) or not data["name"].strip():
-        raise ScenarioError("Scenario requires a non-empty 'name'.")
-    base_url = data.get("base_url")
-    if not isinstance(base_url, str) or not base_url.startswith(("http://", "https://")):
-        raise ScenarioError("'base_url' must be an absolute HTTP or HTTPS URL.")
-    steps = data.get("steps")
-    if not isinstance(steps, list) or not steps:
-        raise ScenarioError("Scenario requires a non-empty 'steps' list.")
-    if "timeout" in data:
-        _positive_number(data["timeout"], "Scenario timeout")
-    if "follow_redirects" in data and not isinstance(data["follow_redirects"], bool):
-        raise ScenarioError("'follow_redirects' must be a boolean.")
-    if "variables" in data and not isinstance(data["variables"], dict):
-        raise ScenarioError("'variables' must be an object.")
-
+def _validate_step_list(steps: Any, label: str, *, required: bool = False) -> None:
+    if not isinstance(steps, list) or (required and not steps):
+        requirement = "a non-empty list" if required else "a list"
+        raise ScenarioError(f"'{label}' must be {requirement}.")
     seen_ids: set[str] = set()
     for index, step in enumerate(steps, start=1):
-        prefix = f"Step {index}"
+        prefix = f"{label.capitalize()} step {index}"
         if not isinstance(step, dict):
             raise ScenarioError(f"{prefix} must be an object.")
         step_id = step.get("id")
         if not isinstance(step_id, str) or not _ID_PATTERN.fullmatch(step_id):
             raise ScenarioError(f"{prefix} requires a valid 'id'.")
         if step_id in seen_ids:
-            raise ScenarioError(f"Duplicate step id: {step_id}")
+            raise ScenarioError(f"Duplicate {label} step id: {step_id}")
         seen_ids.add(step_id)
         method = step.get("method")
         if not isinstance(method, str) or method.upper() not in _ALLOWED_METHODS:
@@ -114,3 +100,23 @@ def validate_scenario(data: Any) -> None:
             raise ScenarioError(f"{prefix} 'body_type' must be 'json' or 'content'.")
         if "retry" in step:
             _validate_retry(step["retry"], prefix)
+
+
+def validate_scenario(data: Any) -> None:
+    if not isinstance(data, dict):
+        raise ScenarioError("Scenario root must be an object.")
+    if not isinstance(data.get("name"), str) or not data["name"].strip():
+        raise ScenarioError("Scenario requires a non-empty 'name'.")
+    base_url = data.get("base_url")
+    if not isinstance(base_url, str) or not base_url.startswith(("http://", "https://")):
+        raise ScenarioError("'base_url' must be an absolute HTTP or HTTPS URL.")
+    _validate_step_list(data.get("steps"), "steps", required=True)
+    for phase in ("setup", "teardown"):
+        if phase in data:
+            _validate_step_list(data[phase], phase)
+    if "timeout" in data:
+        _positive_number(data["timeout"], "Scenario timeout")
+    if "follow_redirects" in data and not isinstance(data["follow_redirects"], bool):
+        raise ScenarioError("'follow_redirects' must be a boolean.")
+    if "variables" in data and not isinstance(data["variables"], dict):
+        raise ScenarioError("'variables' must be an object.")
