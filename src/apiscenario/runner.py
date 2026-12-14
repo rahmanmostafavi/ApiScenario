@@ -8,11 +8,34 @@ from urllib.parse import urljoin
 import httpx
 
 from .assertions import evaluate_assertions
-from .models import ScenarioResult, StepResult
+from .models import AssertionResult, ScenarioResult, StepResult
 from .variables import VariableError, extract_json_path, resolve_value
 
+_DEFAULT_RETRY_STATUSES = {429, 500, 502, 503, 504}
 
-def run_scenario(scenario: dict[str, Any], *, client: httpx.Client | None = None) -> ScenarioResult:
+
+def _request_with_retry(
+    client: httpx.Client, method: str, url: str, kwargs: dict[str, Any], retry: dict[str, Any]
+) -> httpx.Response:
+    attempts = int(retry.get("attempts", 1))
+    delay = float(retry.get("delay_seconds", 0))
+    statuses = set(retry.get("statuses", _DEFAULT_RETRY_STATUSES))
+    for attempt in range(attempts):
+        try:
+            response = client.request(method, url, **kwargs)
+            if response.status_code not in statuses or attempt == attempts - 1:
+                return response
+        except httpx.TransportError:
+            if attempt == attempts - 1:
+                raise
+        if delay:
+            time.sleep(min(delay * (2**attempt), 30))
+    raise RuntimeError("Retry loop ended without a response.")
+
+
+def run_scenario(
+    scenario: dict[str, Any], *, client: httpx.Client | None = None
+) -> ScenarioResult:
     started = datetime.now(UTC).isoformat()
     result = ScenarioResult(scenario["name"], started, started)
     variables = dict(scenario.get("variables", {}))
@@ -29,7 +52,9 @@ def run_scenario(scenario: dict[str, Any], *, client: httpx.Client | None = None
             started_step = time.perf_counter()
             try:
                 request_url = resolve_value(step["url"], variables)
-                url = urljoin(scenario["base_url"].rstrip("/") + "/", request_url.lstrip("/"))
+                url = urljoin(
+                    scenario["base_url"].rstrip("/") + "/", request_url.lstrip("/")
+                )
                 kwargs = {
                     "headers": resolve_value(step.get("headers", {}), variables),
                     "params": resolve_value(step.get("query", {}), variables),
@@ -42,9 +67,13 @@ def run_scenario(scenario: dict[str, Any], *, client: httpx.Client | None = None
                     else:
                         kwargs["content"] = body
 
-                response = http.request(method, url, **kwargs)
+                response = _request_with_retry(
+                    http, method, url, kwargs, step.get("retry", {})
+                )
                 duration_ms = (time.perf_counter() - started_step) * 1000
-                assertions = evaluate_assertions(response, step.get("expect", {}), duration_ms)
+                assertions = evaluate_assertions(
+                    response, step.get("expect", {}), duration_ms
+                )
                 step_passed = all(item.passed for item in assertions)
 
                 if "extract" in step:
@@ -92,7 +121,5 @@ def run_scenario(scenario: dict[str, Any], *, client: httpx.Client | None = None
     return result
 
 
-def _failed_extraction(message: str):
-    from .models import AssertionResult
-
+def _failed_extraction(message: str) -> AssertionResult:
     return AssertionResult("Response extraction", False, "valid extraction", message, message)
