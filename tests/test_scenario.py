@@ -28,6 +28,12 @@ def test_valid_scenario_passes():
                 {"id": "same", "method": "POST", "url": "/"},
             ]
         },
+        {"timeout": 0},
+        {"timeout": float("inf")},
+        {"follow_redirects": "yes"},
+        {"variables": []},
+        {"steps": [{"id": "one", "method": "GET", "url": "/", "headers": []}]},
+        {"steps": [{"id": "one", "method": "GET", "url": "/", "body_type": "xml"}]},
     ],
 )
 def test_invalid_scenarios_are_rejected(change):
@@ -35,3 +41,34 @@ def test_invalid_scenarios_are_rejected(change):
     scenario.update(change)
     with pytest.raises(ScenarioError):
         validate_scenario(scenario)
+
+
+@pytest.mark.parametrize(
+    "retry",
+    [
+        {"attempts": 0},
+        {"attempts": 11},
+        {"attempts": True},
+        {"delay_seconds": -1},
+        {"delay_seconds": float("inf")},
+        {"statuses": []},
+        {"statuses": [99]},
+        {"statuses": [200, 200]},
+        {"unexpected": True},
+    ],
+)
+def test_invalid_retry_configuration_is_rejected(retry):
+    scenario = valid_scenario()
+    scenario["steps"][0]["retry"] = retry
+    with pytest.raises(ScenarioError):
+        validate_scenario(scenario)
+
+
+def test_valid_retry_configuration_passes():
+    scenario = valid_scenario()
+    scenario["steps"][0]["retry"] = {
+        "attempts": 3,
+        "delay_seconds": 0.1,
+        "statuses": [429, 503],
+    }
+    validate_scenario(scenario)
