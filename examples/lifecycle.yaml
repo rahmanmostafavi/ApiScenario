@@ -1,0 +1,33 @@
+name: Temporary resource lifecycle
+base_url: https://api.example.com
+timeout: 15
+
+setup:
+  - id: create-resource
+    name: Create temporary resource
+    method: POST
+    url: /resources
+    body:
+      name: apiscenario-temporary
+    expect:
+      status: 201
+    extract:
+      resource_id: $.id
+
+steps:
+  - id: read-resource
+    name: Verify created resource
+    method: GET
+    url: /resources/{{resource_id}}
+    expect:
+      status: 200
+      json:
+        id: "{{resource_id}}"
+
+teardown:
+  - id: delete-resource
+    name: Delete temporary resource
+    method: DELETE
+    url: /resources/{{resource_id}}
+    expect:
+      status: 204
