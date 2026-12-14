@@ -18,10 +18,15 @@ def write_html_report(result: ScenarioResult, path: str | Path) -> None:
     for step in result.steps:
         status = "PASSED" if step.passed else "FAILED"
         assertions = "".join(
-            "<li>" + html.escape(item.description) + ": "
+            "<li>"
+            + html.escape(item.description)
+            + ": "
             + ("PASS" if item.passed else "FAIL")
-            + " — expected " + html.escape(str(item.expected))
-            + ", actual " + html.escape(str(item.actual)) + "</li>"
+            + " — expected "
+            + html.escape(str(item.expected))
+            + ", actual "
+            + html.escape(str(item.actual))
+            + "</li>"
             for item in step.assertions
         )
         error = f"<p>{html.escape(step.error)}</p>" if step.error else ""
@@ -31,17 +36,34 @@ def write_html_report(result: ScenarioResult, path: str | Path) -> None:
             f"HTTP {step.status_code} | {step.duration_ms:.2f} ms</p>"
             f"{error}<ul>{assertions}</ul></section>"
         )
+
     page = f"""<!doctype html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="en">
+<head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ApiScenario report</title>
 <style>
-body{{font:15px system-ui,sans-serif;max-width:1000px;margin:2rem auto;\n padding:0 1rem;color:#20242a}}
-section{{border:1px solid #ddd;border-radius:8px;padding:1rem;margin:1rem 0}}
-</style></head><body>
+body {{
+    font: 15px system-ui, sans-serif;
+    max-width: 1000px;
+    margin: 2rem auto;
+    padding: 0 1rem;
+    color: #20242a;
+}}
+section {{
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    padding: 1rem;
+    margin: 1rem 0;
+}}
+</style>
+</head>
+<body>
 <h1>{html.escape(result.scenario_name)}</h1>
 <p>Result: {"PASSED" if result.passed else "FAILED"} |
 {result.passed_count}/{result.total} steps passed</p>
 {''.join(rows)}
-</body></html>"""
+</body>
+</html>"""
     Path(path).write_text(page, encoding="utf-8")
