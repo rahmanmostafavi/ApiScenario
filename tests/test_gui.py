@@ -1,12 +1,12 @@
 import os
-from pathlib import Path
+import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from apiscenario import gui
-from apiscenario.models import ScenarioResult, StepResult
+from apiscenario import gui  # noqa: E402
+from apiscenario.models import ScenarioResult, StepResult  # noqa: E402
 
 
 def _result(passed: bool = True) -> ScenarioResult:
@@ -28,12 +28,6 @@ def _result(passed: bool = True) -> ScenarioResult:
         ],
     )
 
-
-def test_app(qapp):
-    return qapp
-
-
-import pytest
 
 
 @pytest.fixture
@@ -127,7 +121,7 @@ def test_worker_emits_progress_and_completed_signals(monkeypatch):
     step = _result().steps[0]
     expected_result = _result()
     monkeypatch.setattr(gui, "load_scenario", lambda path: {"name": "GUI test"})
-    
+
     def fake_run_scenario(scenario, secret_values, progress_callback):
         progress_callback(step)
         return expected_result
