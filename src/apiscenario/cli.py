@@ -69,7 +69,8 @@ def run(
     table.add_column("Duration", justify="right")
     for step in result.steps:
         table.add_row(
-            step.name, step.method,
+            step.name,
+            step.method,
             "[green]PASS[/green]" if step.passed else "[red]FAIL[/red]",
             f"{step.duration_ms:.2f} ms",
         )
