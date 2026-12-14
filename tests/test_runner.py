@@ -1,6 +1,6 @@
 import httpx
 
-from apis_cenario.runner import run_scenario
+from apiscenario.runner import run_scenario
 
 
 def test_runner_executes_steps_and_extracts_variables():
